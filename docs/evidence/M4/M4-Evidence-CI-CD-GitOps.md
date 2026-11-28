@@ -36,3 +36,26 @@ Run #1, Run #2, dan uji rollback berlangsung saat repo dan image bernama `capsto
 ## 5. Handoff Deploy
 
 Push commit aplikasi yang sudah direview ke `main` di [Gitea `student/cloudlib-app`](http://localhost:3001/student/cloudlib-app). Setelah pipeline lulus, cek bahwa `student/capstone-gitops` menunjuk ke tag SHA yang sesuai, Application `cloudlib-app` di Argo CD `Synced` dan `Healthy`, lalu buka [readiness CloudLib di lab lokal](http://cloudlib.localhost:8088/q/health/ready). Laporan Trivy Run #1 dapat diteruskan ke D dengan identitas image yang tercantum pada laporan.
+
+## 6. Verifikasi live terbaru — 28 November 2026
+
+Bagian ini menambahkan bukti Platform & Delivery terbaru. Screenshot Run #1 dan #2 di atas tetap menjadi bukti pengujian historis; rollback tidak diulang pada versi terbaru.
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Commit aplikasi | `30949f6e2dd6b1c8d937b85e39086e4694d7de13` |
+| Gitea CI | Run #9 sukses: test → build → scan → publish → update GitOps; durasi 4 menit 14 detik |
+| Tes Maven | 20 tes, 0 gagal, 0 error, 0 skip |
+| Trivy | 18 HIGH, 0 CRITICAL; gate CRITICAL tetap aktif |
+| GitOps | `2857bb4c236bc6e0ad7567cdb8f338de30662429`, branch `main`, path `overlays/dev` |
+| Argo CD | Application `cloudlib-app` **Synced / Healthy**, revisi `2857bb4` |
+| Image pod | Digest sesuai promosi CI: `sha256:439d7fe4a5d854e3ec8363c33608878a9a1f3ecbd73422f2184b471a691497c7` |
+| Readiness | HTTP 200, aplikasi dan koneksi database UP |
+
+Screenshot berikut disediakan dari lab oleh anggota Platform & Delivery pada 28 November 2026. Gambar CI menunjukkan semua tahap sukses; gambar Argo CD menunjukkan revisi promosi dan pod running 1/1.
+
+![Gitea CI Run 9: semua tahap berhasil](M4-Gitea-Run-09-Success.png)
+
+![Argo CD cloudlib-app: Synced dan Healthy pada revisi 2857bb4](M4-ArgoCD-Synced-Healthy-2026-11-28.png)
+
+[Data verifikasi API dan identitas image](https://github.com/FadhilahAfif/CloudLib-infrastructure/blob/f38d402/05-ci-cd-gitops/M4-Live-Verification-2026-11-28.json) dan [laporan Trivy Run #9](https://github.com/FadhilahAfif/CloudLib-infrastructure/blob/f38d402/05-ci-cd-gitops/M4-Trivy-Run-09.txt) disimpan di repo infrastruktur. Temuan HIGH tetap perlu ditinjau pemilik security; gate yang lulus tidak berarti image bebas kerentanan. URL Gitea/Argo CD lokal hanya berlaku ketika lab dan port-forward yang diperlukan berjalan.
