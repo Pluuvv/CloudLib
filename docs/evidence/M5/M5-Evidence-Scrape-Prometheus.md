@@ -22,3 +22,15 @@ Prometheus mengambil metrik Micrometer dari `/q/metrics` melalui Traefik. Setela
 ![Prometheus menunjukkan target cloudlib-app UP pada endpoint q metrics](./M5-Prometheus-Target-UP.png)
 
 [Arsip bukti M5](M5-Bukti-Mentah.zip) memuat output API, kueri, dan cuplikan metrik dari pengujian awal dengan job `capstone-app`. Handoff ke D mencakup target scrape `k3d-capstone-serverlb:80` dengan path `/q/metrics`, [Prometheus Targets di lab](http://localhost:9090/targets), dan label job `cloudlib-app`. Lihat [catatan migrasi M4](../M4/M4-Evidence-CI-CD-GitOps.md#4-migrasi-nama-cloudlib-app) untuk revisi deploy.
+
+## 4. Verifikasi scrape terbaru — 28 November 2026
+
+Scope C tetap pada ekspos metrik dan jalur scrape. Screenshot berikut menambahkan bukti terbaru tanpa mengganti pengamatan historis tanggal 13 November. Dashboard dan evaluasi SLO merupakan lingkup pemilik Ops.
+
+![Prometheus Targets: cloudlib-app, cloudlib-recovery-drill, dan prometheus UP](M5-Prometheus-Targets-2026-11-28.png)
+
+Target `cloudlib-app` mengambil `/q/metrics` melalui `k3d-capstone-serverlb:80` dan berstatus UP. Setelah 20 request baca `GET /` pada deployment aplikasi `30949f6`, verifikasi API mencatat `up{job="cloudlib-app"}=1` serta seri `http_server_requests_seconds_count` dan `http_server_requests_seconds_sum` tersedia. [Data pemeriksaan API awal](https://github.com/FadhilahAfif/CloudLib-infrastructure/blob/f38d402/07-observability-slo/M5-Live-Verification-2026-11-28.json) disimpan di repo infrastruktur.
+
+Screenshot diambil setelah observer recovery diaktifkan kembali; ketiga target pada gambar berstatus UP. Snapshot API awal masih mencatat observer DOWN sebelum proses tersebut dimulai. [Pemeriksaan runtime lanjutan](https://github.com/FadhilahAfif/CloudLib-infrastructure/blob/f38d402/08-reliability-recovery/M7-Monitoring-Restart-2026-11-28.json) mencatat status UP dan identitas hasil recovery historis yang dibaca observer. Ini bukan fault injection baru.
+
+Scrape UP membuktikan keterjangkauan metrik, bukan tercapainya SLO. Histogram `http_server_requests_seconds_bucket` belum tersedia pada pemeriksaan ini, sehingga p95 live belum terbukti. Seri 5xx yang kosong juga tidak membuktikan error rate nol. Target statis melalui load balancer belum membuktikan scrape setiap pod jika jumlah replika bertambah. Pembuktian p95, error rate dan availability diserahkan kepada pemilik Ops.

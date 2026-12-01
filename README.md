@@ -112,6 +112,8 @@ Tenant scope comes from the verified token's `tenant` claim. If a request includ
 
 The milestone evidence reports are in [`docs/evidence`](docs/evidence). M2-M5 reports preserve the evidence and limitations observed at their original test dates. M6 implementation notes and automated authorization tests are recorded in `docs/evidence/M6_Security_Implementation.md`; live Keycloak verification and vulnerability-scan evidence must be captured in the target lab before claiming the complete security milestone.
 
+Platform & Delivery evidence from 28 November 2026 is appended to the [M4 CI/CD report](docs/evidence/M4/M4-Evidence-CI-CD-GitOps.md#6-verifikasi-live-terbaru--28-november-2026) and [M5 scrape report](docs/evidence/M5/M5-Evidence-Scrape-Prometheus.md#4-verifikasi-scrape-terbaru--28-november-2026), including team-provided screenshots of CI run #9, Argo CD Synced/Healthy, and Prometheus Targets. These checks do not establish live p95 or repeat the historical rollback/recovery tests.
+
 ## API overview
 
 Tenant-scoped requests use the tenant claim from the authenticated bearer token. `X-Tenant`, when supplied by older clients, is checked against that claim. The API includes:
