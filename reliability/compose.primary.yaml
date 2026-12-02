@@ -1,0 +1,21 @@
+name: cloudlib-primary-recovery
+services:
+  worker:
+    build:
+      context: ..
+      dockerfile: reliability/worker.Dockerfile
+    container_name: cloudlib-primary-recovery-worker
+    restart: unless-stopped
+    environment:
+      CLOUDLIB_PRIMARY_WORKER_PASSWORD: ${CLOUDLIB_PRIMARY_WORKER_PASSWORD:?Set the primary worker password}
+    volumes:
+      - ../backups:/backups:ro
+      - ./.runtime/primary/container:/run/cloudlib:ro
+      - workerstate:/var/lib/cloudlib-worker
+    networks: [primary]
+networks:
+  primary:
+    external: true
+    name: ${CLOUDLIB_PRIMARY_NETWORK:?Set the existing PostgreSQL network}
+volumes:
+  workerstate:

@@ -1,3 +1,4 @@
+import { validatePrimary, validatePrimaryWorker, readDrillPin } from './primary-contract.mjs';
 import { spawn } from 'node:child_process';
 import { mkdir, readFile, writeFile, rename, readdir, lstat, open, realpath } from 'node:fs/promises';
 import { join, isAbsolute } from 'node:path';
@@ -114,11 +115,11 @@ async function main() {
     fail('INVALID_CONFIG');
   const c = JSON.parse(await readFile(process.argv[3], 'utf8'));
   if (
-    c.formatVersion !== 1 ||
+    (![1,2].includes(c.formatVersion)) ||
     !isAbsolute(c.backupConfig ?? '') ||
     !isAbsolute(c.stateDir ?? '') ||
-    c.target !== 'cloudlib_recovery' ||
-    !/^cloudlib_recovery_(verify|candidate(?:_[a-z0-9_]+)?)$/.test(c.candidate ?? '') ||
+    (c.mode === 'primary' ? c.target !== 'capstone' : c.target !== 'cloudlib_recovery') ||
+    (c.mode === 'primary' ? c.candidate !== 'cloudlib_restore_candidate' : !/^cloudlib_recovery_(verify|candidate(?:_[a-z0-9_]+)?)$/.test(c.candidate ?? '')) ||
     !Number.isInteger(c.intervalMs) ||
     c.intervalMs < 100 ||
     !Number.isInteger(c.maxAttempts) ||
@@ -128,13 +129,16 @@ async function main() {
     fail('INVALID_CONFIG');
   if (c.eventLogDir !== undefined && !isAbsolute(c.eventLogDir)) fail('INVALID_CONFIG');
   const b = JSON.parse(await readFile(c.backupConfig, 'utf8'));
+  const primary = validatePrimary(b);
+  if(primary) validatePrimaryWorker(c,b);
+  else if(c.mode !== undefined || c.formatVersion !== 1) fail('INVALID_CONFIG');
   if (
-    b.formatVersion !== 1 ||
+    (!primary && b.formatVersion !== 1) ||
     !/^\d+$/.test(b.recovery?.systemIdentifier ?? '') ||
     !ident.test(b.recovery?.appRole ?? '') ||
     !ident.test(b.recovery?.user ?? '') ||
     b.recovery.appRole === b.recovery.user ||
-    b.source?.database === c.target ||
+    (!primary && b.source?.database === c.target) ||
     !b.recovery.allowedDatabases.includes(c.candidate)
   )
     fail('INVALID_CONFIG');
@@ -393,7 +397,7 @@ async function main() {
         };
         candidate = null;
         await publish('detected');
-        // The app role is exclusive to this isolated target, including Flyway/startup connections.
+        // The app role is dedicated to this target, including Flyway/startup connections.
         const safeRole = await session.sql(
           'SELECT count(*) FROM pg_roles WHERE NOT rolsuper AND rolname <> current_user AND rolname=' +
             lit(b.recovery.appRole) +
@@ -413,7 +417,10 @@ async function main() {
           '0'
         )
           fail('CANDIDATE_EXISTS');
-        const selected = (await backup('list')).backups[0];
+        const available = (await backup('list')).backups;
+        const pin=primary ? await readDrillPin(b.backupDir) : null;
+        if(primary && pin && (pin.systemIdentifier!==b.recovery.systemIdentifier||!pin.backupId)) fail('INVALID_DRILL_PIN');
+        const selected = primary && pin ? available.find(x=>x.backupId===pin.backupId) : available[0];
         if (!selected) fail('NO_USABLE_BACKUP');
         if (selected.appImage !== b.app.image || selected.appCommit !== b.app.commit)
           fail('WRONG_APPLICATION');

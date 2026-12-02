@@ -1,3 +1,5 @@
+> **Setup aktif:** lihat [PRIMARY-RECOVERY.md](PRIMARY-RECOVERY.md). Setup isolated dan observer di bawah adalah dokumentasi historis.
+
 # Setup M7 pada laptop anggota tim
 
 Panduan ini hanya mencakup pekerjaan M7: backup terenkripsi, jadwal Windows, recovery terisolasi, worker, pengujian, dan monitoring. Lab Docker/Gitea/PostgreSQL/Keycloak, Kubernetes, Argo CD, dan baseline aplikasi M6 harus sudah tersedia mengikuti setup tim. Semua perintah dijalankan dari root **repo aplikasi CloudLib**, bukan root repo infrastruktur.

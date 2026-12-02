@@ -1,0 +1,106 @@
+{
+  "formatVersion": 1,
+  "date": "2026-12-02",
+  "scope": "primary-application-database",
+  "testRunId": "07eb92d8-2505-4ce6-adfc-9751e8232729",
+  "method": "database-loss",
+  "target": "capstone",
+  "environment": "primary",
+  "status": "LULUS",
+  "appOrigin": "http://cloudlib.localhost:8088",
+  "injectedAt": "2026-12-02T07:56:40.986Z",
+  "completedAt": "2026-12-02T07:56:46.620Z",
+  "timings": {
+    "rtoSeconds": 5.633,
+    "rpoSeconds": 25.548,
+    "decryptSeconds": 0.008,
+    "restoreSeconds": 0.123,
+    "detectionSeconds": 1.381,
+    "backupSelectionSeconds": 0.678,
+    "decryptRestoreSeconds": 1.067,
+    "snapshotValidationSeconds": 0.383,
+    "sqlRecoverySeconds": 4.817,
+    "validationSeconds": 0.816
+  },
+  "checks": {
+    "preflight": {
+      "status": "passed"
+    },
+    "databaseLoss": {
+      "status": "passed"
+    },
+    "applicationImpact": {
+      "status": "passed"
+    },
+    "snapshotData": {
+      "status": "passed"
+    },
+    "tenantData": {
+      "status": "passed"
+    },
+    "migrations": {
+      "status": "passed"
+    },
+    "expectedLoss": {
+      "status": "passed"
+    },
+    "appReadiness": {
+      "status": "passed"
+    },
+    "authenticatedRead": {
+      "status": "passed"
+    },
+    "returnLoanA": {
+      "status": "passed"
+    },
+    "reservationVisits": {
+      "status": "passed"
+    },
+    "crossTenantDenial": {
+      "status": "passed"
+    },
+    "targetIdentity": {
+      "status": "passed"
+    },
+    "isolation": {
+      "status": "passed"
+    },
+    "independentWorker": {
+      "status": "passed"
+    },
+    "snapshotCheckpoint": {
+      "status": "passed"
+    }
+  },
+  "snapshotValidation": {
+    "status": "passed",
+    "tables": 8,
+    "sequences": 7,
+    "data": true,
+    "schema": true
+  },
+  "appImage": "registry:5000/student/cloudlib-app:30949f6e2dd6b1c8d937b85e39086e4694d7de13@sha256:439d7fe4a5d854e3ec8363c33608878a9a1f3ecbd73422f2184b471a691497c7",
+  "prometheusTargets": [
+    {
+      "job": "cloudlib-app",
+      "health": "up"
+    },
+    {
+      "job": "prometheus",
+      "health": "up"
+    }
+  ],
+  "podRestarts": [
+    0,
+    0
+  ],
+  "scheduledBackup": {
+    "manualRegisteredTaskRun": "2026-12-02T14:57:14+07:00",
+    "lastTaskResult": 0,
+    "rpoMet": true
+  },
+  "limitations": [
+    "Same-drive local backup only; off-host protection deferred.",
+    "Stage durations bracket real subprocess calls; SQL-only recovery is not full application RTO."
+  ]
+}
