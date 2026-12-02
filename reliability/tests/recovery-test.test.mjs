@@ -31,7 +31,7 @@ test('read-only verification compares a pinned recovery database with authentica
  const changed=cli('verify','--id',backup.backupId,'--target','cloudlib_recovery');assert.notEqual(changed.status,0);assert.equal(changed.json.code,'RESTORED_DATA_MISMATCH');assert.equal(sql('SELECT count(*) FROM loan;','cloudlib_recovery'),'2');
 });
 function drill(options={}) {
- const r=run('powershell.exe',['-NoProfile','-File','scripts/recovery-test.ps1','-ConfigPath',cp,...(options.dry?['-DryRun']:[])]);
+ const r=run('powershell.exe',['-NoProfile','-File','scripts/recovery-test.ps1','-Json','-ConfigPath',cp,...(options.dry?['-DryRun']:[])]);
  let json;try{json=JSON.parse(r.stdout.trim());}catch{}return {...r,json};
 }
 test('public injector refuses wrong server before DROP and emits failed structured result', {skip:!enabled},()=>{

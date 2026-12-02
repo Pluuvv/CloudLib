@@ -1,3 +1,8 @@
+import { primaryIdentity } from './primary-identity.mjs';
+import { readDrillPin } from './primary-contract.mjs';
+import { unlink, rmdir } from 'node:fs/promises';
+const verbose=process.argv.includes('--progress');process.argv=process.argv.filter(x=>x!=='--progress');
+const progress=(stage,text)=>{if(verbose)console.log(JSON.stringify({progress:true,stage,text}));};
 import { spawn } from 'node:child_process';
 import { readFile, writeFile, rename } from 'node:fs/promises';
 import { isAbsolute, resolve, join, sep } from 'node:path';
@@ -31,7 +36,7 @@ async function main() {
  Object.assign(result,{method:c.method,target:c.target,environment:c.environment,appOrigin:c.appOrigin??null});
  if(c.latestResultFile!==undefined&&!isAbsolute(c.latestResultFile))fail('INVALID_LATEST_RESULT_PATH');
  if(c.method==='pod-delete')return podDrill(args[2]==='--dry-run');
- if(c.formatVersion!==1||c.method!=='database-loss'||c.target!=='cloudlib_recovery'||!['native-sql-fixture','compose'].includes(c.environment)||!['backupConfig','workerConfig','checkpointFile','resultFile'].every(k=>isAbsolute(c[k]??''))||!/^\d+$/.test(c.systemIdentifier??'')||!/^[a-z_][a-z0-9_]*$/.test(c.injectorUser??'')||!Number.isFinite(c.timeoutSeconds)||c.timeoutSeconds<1||c.timeoutSeconds>3600)fail('INVALID_CONFIG');
+ if((c.environment==='primary'?c.formatVersion!==2||c.target!=='capstone':c.formatVersion!==1||c.target!=='cloudlib_recovery')||c.method!=='database-loss'||!['native-sql-fixture','compose','primary'].includes(c.environment)||!['backupConfig','workerConfig','checkpointFile','resultFile'].every(k=>isAbsolute(c[k]??''))||!/^\d+$/.test(c.systemIdentifier??'')||!/^[a-z_][a-z0-9_]*$/.test(c.injectorUser??'')||!Number.isFinite(c.timeoutSeconds)||c.timeoutSeconds<1||c.timeoutSeconds>3600)fail('INVALID_CONFIG');
  b=JSON.parse(await readFile(c.backupConfig,'utf8'));w=JSON.parse(await readFile(c.workerConfig,'utf8'));
  const id=await sql("SELECT system_identifier::text || '|' || (current_setting('server_version_num')::int/10000)::text FROM pg_control_system();");
  if(id!==c.systemIdentifier+'|17'||b.recovery.systemIdentifier!==c.systemIdentifier)fail('WRONG_SERVER');
@@ -56,7 +61,7 @@ if(c?.resultFile&&isAbsolute(c.resultFile)){
 console.log(JSON.stringify(result));process.exitCode=['LULUS','PREFLIGHT_OK'].includes(result.status)?0:1;
 
 async function state(name) {
- return JSON.parse(c.environment==='compose'?await exec({command:'docker'},['exec','cloudlib-recovery-worker','cat','/var/lib/cloudlib-worker/'+name+'.json']):await readFile(join(w.stateDir,name+'.json'),'utf8'));
+ return JSON.parse(['compose','primary'].includes(c.environment)?await exec({command:'docker'},['exec',c.environment==='primary'?'cloudlib-primary-recovery-worker':'cloudlib-recovery-worker','cat','/var/lib/cloudlib-worker/'+name+'.json']):await readFile(join(w.stateDir,name+'.json'),'utf8'));
 }
 async function heartbeat() {
  const h=await state('heartbeat');
@@ -66,6 +71,12 @@ async function heartbeat() {
  return h;
 }
 async function composeIdentity() {
+ if(c.environment==='primary'){
+  result.checks.isolation=await primaryIdentity(c,b,exec);
+  const roles=await sql("SELECT rolname||'|'||rolsuper::text||'|'||rolcreatedb::text FROM pg_roles WHERE rolname='cloudlib_app';");
+  if(roles!=='cloudlib_app|false|false')fail('UNSAFE_APP_ROLE');
+  return;
+ }
  const objects=JSON.parse(await exec({command:'docker'},['inspect','cloudlib-recovery-postgres','cloudlib-recovery-app','cloudlib-recovery-worker']));
  const [pg,app,worker]=objects;
  if(objects.length!==3||objects.some(x=>x.Config?.Labels?.['com.docker.compose.project']!=='cloudlib-recovery'||!x.State?.Running)||pg.Config.Labels['com.docker.compose.service']!=='postgres'||pg.Mounts?.find(x=>x.Destination==='/var/lib/postgresql/data')?.Name!=='cloudlib-recovery-pgdata'||Object.keys(pg.NetworkSettings.Networks).join()!=='cloudlib-recovery-net'||app.Config.Labels['com.docker.compose.service']!=='app'||worker.Config.Labels['com.docker.compose.service']!=='worker')fail('UNSAFE_COMPOSE_TARGET');
@@ -75,13 +86,14 @@ async function composeIdentity() {
  result.checks.isolation={status:'passed',project:'cloudlib-recovery',volume:'cloudlib-recovery-pgdata',network:'cloudlib-recovery-net',appImage:b.app.image};
 }
 async function databaseDrill(dry) {
- if(c.environment==='compose')await composeIdentity();
- if(w.target!==c.target||(c.environment!=='compose'&&w.backupConfig!==c.backupConfig)||w.formatVersion!==1||!Number.isSafeInteger(w.intervalMs)||w.intervalMs<100||w.intervalMs>30000)fail('WORKER_CONFIG_MISMATCH');
+ progress(1,'Memeriksa aplikasi, worker, dan backup...');
+ if(['compose','primary'].includes(c.environment))await composeIdentity();
+ if(w.target!==c.target||(!['compose','primary'].includes(c.environment)&&w.backupConfig!==c.backupConfig)||w.formatVersion!==(c.environment==='primary'?2:1)||!Number.isSafeInteger(w.intervalMs)||w.intervalMs<100||w.intervalMs>30000)fail('WORKER_CONFIG_MISMATCH');
  const cp=JSON.parse(await readFile(c.checkpointFile,'utf8'));
  const selected=(await backup('list')).backups[0];
- if(c.environment==='compose'){
+ if(['compose','primary'].includes(c.environment)){
   if(w.backupConfig!=='/run/cloudlib/backup.json')fail('WORKER_CONFIG_MISMATCH');
-  const visible=JSON.parse(await exec({command:'docker'},['exec','cloudlib-recovery-worker','node','/opt/cloudlib/reliability/backup.mjs','list','--config','/run/cloudlib/backup.json']));
+  const visible=JSON.parse(await exec({command:'docker'},['exec',c.environment==='primary'?'cloudlib-primary-recovery-worker':'cloudlib-recovery-worker','node','/opt/cloudlib/reliability/backup.mjs','list','--config','/run/cloudlib/backup.json']));
   if(visible.status!=='ok'||!selected||visible.backups?.[0]?.backupId!==selected.backupId||visible.backups[0].sha256!==selected.sha256)fail('WORKER_SNAPSHOT_MISMATCH');
  }
  if(!selected||selected.backupId!==cp.backupId||selected.snapshotAt!==cp.snapshotAt||selected.appImage!==b.app.image||selected.appCommit!==b.app.commit||cp.appImage!==selected.appImage||cp.appCommit!==selected.appCommit||cp.environment!==c.environment||cp.formatVersion!==1||cp.snapshotVerified?.data!==true||cp.snapshotVerified?.schema!==true||![cp.loanA?.id,cp.loanB?.id,cp.reservationId,cp.visitId].every(Number.isSafeInteger)||cp.loanA.id===cp.loanB.id||!(Date.parse(cp.loanA.createdAt)<Date.parse(selected.snapshotAt)&&Date.parse(selected.snapshotAt)<Date.parse(cp.loanB.createdAt)))fail('INVALID_CHECKPOINT');
@@ -91,23 +103,29 @@ async function databaseDrill(dry) {
  const h=await heartbeat();await new Promise(r=>setTimeout(r,Math.max(300,w.intervalMs+100)));
  if((await heartbeat()).observedAt===h.observedAt)fail('WORKER_NOT_OBSERVING');
  result.checks.independentWorker={status:'passed',observedAt:h.observedAt};
- const ids=await sql(`SELECT (SELECT count(*) FROM loan WHERE id=${cp.loanA.id})::text || '|' || (SELECT count(*) FROM loan WHERE id=${cp.loanB.id})::text;`,'cloudlib_recovery');
+ const ids=await sql(`SELECT (SELECT count(*) FROM loan WHERE id=${cp.loanA.id})::text || '|' || (SELECT count(*) FROM loan WHERE id=${cp.loanB.id})::text;`,c.target);
  if(ids!=='1|1')fail('MISSING_BASELINE_TRANSACTIONS');
  await snapshotCheckpoint(cp,selected);
  let auth;
- if(c.environment==='compose'){
-  if(c.appOrigin!=='http://localhost:8089')fail('UNSAFE_APP_ORIGIN');
+ if(['compose','primary'].includes(c.environment)){
+  if(c.appOrigin!==(c.environment==='primary'?'http://cloudlib.localhost:8088':'http://localhost:8089'))fail('UNSAFE_APP_ORIGIN');
   await anonymousDenied(c.appOrigin);auth=await session(c.appOrigin);await checkRecords(auth,cp);
  }
+ if(c.environment==='primary'){
+  const pin=await readDrillPin(b.backupDir);
+  if(!pin||pin.backupId!==selected.backupId||pin.systemIdentifier!==c.systemIdentifier)fail('INVALID_DRILL_PIN');
+ }
  result.checks.preflight={status:'passed'};
+ progress(1,'Memeriksa aplikasi, worker, dan backup... OK');
  if(dry){result.status='PREFLIGHT_OK';return;}
  // Recheck identities and archive selection immediately before the only destructive statement.
- if(c.environment==='compose')await composeIdentity();
+ if(['compose','primary'].includes(c.environment))await composeIdentity();
  await heartbeat();
  if((await backup('list')).backups[0]?.backupId!==selected.backupId)fail('SNAPSHOT_CHANGED');
  const identity=await sql("SELECT system_identifier::text FROM pg_control_system();");if(identity!==c.systemIdentifier)fail('WRONG_SERVER');
  result.injectedAt=now();result.timings.rpoSeconds=(Date.parse(result.injectedAt)-Date.parse(selected.snapshotAt))/1000;
- const dropped=await sql("DROP DATABASE cloudlib_recovery WITH (FORCE); SELECT count(*) FROM pg_database WHERE datname='cloudlib_recovery';",'postgres',false);
+ progress(2,`SQL: DROP DATABASE ${c.target} WITH (FORCE);`);
+ const dropped=await sql(`DROP DATABASE "${c.target}" WITH (FORCE); SELECT count(*) FROM pg_database WHERE datname='${c.target}';`,'postgres',false);
  if(dropped!=='0')fail('LOSS_NOT_OBSERVED');
  result.checks.databaseLoss={status:'passed',observedAt:now(),catalogCount:0};
  if(auth){
@@ -116,6 +134,8 @@ async function databaseDrill(dry) {
    result.checks.applicationImpact={status:'passed',observedAt:now(),httpStatus:e.status??null,operation:'GET /loans/history'};
   }
  }
+ progress(2,'Database hilang dan dampak aplikasi teramati.');
+ progress(3,'Menunggu worker memulihkan database...');
  const end=Date.parse(result.injectedAt)+c.timeoutSeconds*1000;
  let current;
  while(Date.now()<end){
@@ -129,19 +149,21 @@ async function databaseDrill(dry) {
  }
  if(current?.phase!=='open'||current.incidentId===before.incidentId)fail('RECOVERY_TIMEOUT');
  if(current.selectedBackupId!==selected.backupId||current.snapshotAt!==selected.snapshotAt||current.systemIdentifier!==c.systemIdentifier)fail('WRONG_RECOVERY_SNAPSHOT');
+ progress(3,'Menunggu worker memulihkan database... SELESAI');
+ progress(4,'Memeriksa aplikasi dan data...');
  result.workerIncidentId=current.incidentId;
  const delta=(a,z)=>Number.isFinite(Date.parse(a))&&Number.isFinite(Date.parse(z))?(Date.parse(z)-Date.parse(a))/1000:null;
  Object.assign(result.timings,{detectionSeconds:delta(result.injectedAt,current.detectedAt),backupSelectionSeconds:delta(current.detectedAt,current.pickBackupAt),decryptRestoreSeconds:delta(current.restoreStartedAt,current.restoreCompletedAt),decryptSeconds:delta(current.stages?.decryptStartedAt,current.stages?.decryptCompletedAt),restoreSeconds:delta(current.stages?.restoreStartedAt,current.stages?.restoreCompletedAt),snapshotValidationSeconds:delta(current.stages?.validationStartedAt,current.stages?.validationCompletedAt)});
- const validated=await backup('verify','--id',selected.backupId,'--target','cloudlib_recovery');
+ const validated=await backup('verify','--id',selected.backupId,'--target',c.target);
  result.checks.snapshotData={status:'passed',...validated.verified};
- if(c.environment==='compose'){
-  const tenants=(await sql(tenantInventorySql,'cloudlib_recovery')).split('\n').filter(Boolean).map(JSON.parse);
+ if(['compose','primary'].includes(c.environment)){
+  const tenants=(await sql(tenantInventorySql,c.target)).split('\n').filter(Boolean).map(JSON.parse);
   if(JSON.stringify(tenants)!==JSON.stringify(cp.tenantInventory))fail('TENANT_DATA_MISMATCH');
   result.checks.tenantData={status:'passed',tablesAndTenants:tenants.map(({table,tenant,rows})=>({table,tenant,rows}))};
  }
- if(await sql('SELECT count(*) FROM flyway_schema_history WHERE NOT success;','cloudlib_recovery')!=='0')fail('MIGRATION_VALIDATION_FAILED');
+ if(await sql('SELECT count(*) FROM flyway_schema_history WHERE NOT success;',c.target)!=='0')fail('MIGRATION_VALIDATION_FAILED');
  result.checks.migrations={status:'passed',snapshotMatched:true};
- const lost=await sql(`SELECT (SELECT count(*) FROM loan WHERE id=${cp.loanA.id})::text || '|' || (SELECT count(*) FROM loan WHERE id=${cp.loanB.id})::text || '|' || (SELECT count(*) FROM computer_reservation WHERE id=${cp.reservationId})::text || '|' || (SELECT count(*) FROM visitor_log WHERE id=${cp.visitId})::text;`,'cloudlib_recovery');
+ const lost=await sql(`SELECT (SELECT count(*) FROM loan WHERE id=${cp.loanA.id})::text || '|' || (SELECT count(*) FROM loan WHERE id=${cp.loanB.id})::text || '|' || (SELECT count(*) FROM computer_reservation WHERE id=${cp.reservationId})::text || '|' || (SELECT count(*) FROM visitor_log WHERE id=${cp.visitId})::text;`,c.target);
  if(lost!=='1|0|1|1')fail('CHECKPOINT_MISMATCH');
  result.checks.expectedLoss={status:'passed',loanAPresent:true,loanBAbsent:true,reservationPresent:true,visitPresent:true};
  result.timings.sqlRecoverySeconds=delta(result.injectedAt,now());
@@ -158,6 +180,13 @@ async function databaseDrill(dry) {
  for(const name of ['authenticatedRead','returnLoanA','reservationVisits','crossTenantDenial'])result.checks[name]={status:'passed',observedAt:now()};
  result.timings.validationSeconds=delta(validationAt,now());result.timings.rtoSeconds=delta(result.injectedAt,now());
  if(result.timings.rtoSeconds>3600||result.timings.rpoSeconds>86400||Date.now()>end)fail('RECOVERY_GOAL_EXCEEDED');
+ progress(4,'Memeriksa aplikasi dan data... OK');
+ progress(5,'Transaksi A kembali; B setelah backup tidak kembali... OK');
+ if(c.environment==='primary'){
+  const path=join(b.backupDir,'.cloudlib-drill.lock'),pin=await readDrillPin(b.backupDir);
+  if(!pin||pin.backupId!==selected.backupId)fail('DRILL_PIN_CHANGED');
+  await unlink(join(path,'pin.json'));await rmdir(path);
+ }
  result.status='LULUS';
 }
 
@@ -214,21 +243,21 @@ async function snapshotCheckpoint(cp,selected) {
  const statements=inspected.inventory.tables.map(table=>{
   const name=q(table.schema)+'.'+q(table.table);let from=name;
   if(table.schema==='public'&&table.table==='loan')from='(SELECT * FROM '+name+' WHERE id<>'+cp.loanB.id+')';
-  if(c.environment==='compose'&&table.schema==='public'&&table.table==='book_copy')from="(SELECT (jsonb_populate_record(NULL::public.book_copy,to_jsonb(bc)||CASE WHEN bc.id=(SELECT book_copy_id FROM public.loan WHERE id="+cp.loanB.id+") THEN '{\"status\":\"AVAILABLE\"}'::jsonb ELSE '{}'::jsonb END)).* FROM public.book_copy bc)";
+  if(['compose','primary'].includes(c.environment)&&table.schema==='public'&&table.table==='book_copy')from="(SELECT (jsonb_populate_record(NULL::public.book_copy,to_jsonb(bc)||CASE WHEN bc.id=(SELECT book_copy_id FROM public.loan WHERE id="+cp.loanB.id+") THEN '{\"status\":\"AVAILABLE\"}'::jsonb ELSE '{}'::jsonb END)).* FROM public.book_copy bc)";
   return 'SELECT json_build_object(\'schema\','+lit(table.schema)+',\'table\','+lit(table.table)+',\'rows\',count(*),\'fingerprint\',md5(coalesce(string_agg(to_jsonb(t)::text,E\'\\n\' ORDER BY to_jsonb(t)::text),\'\'))) FROM '+from+' t;';
  });
- const projected=(await sql('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\n'+statements.join('\n')+'\nCOMMIT;','cloudlib_recovery')).split('\n').filter(Boolean).map(JSON.parse);
+ const projected=(await sql('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\n'+statements.join('\n')+'\nCOMMIT;',c.target)).split('\n').filter(Boolean).map(JSON.parse);
  if(JSON.stringify(projected)!==JSON.stringify(inspected.inventory.tables))fail('SNAPSHOT_CHECKPOINT_MISMATCH');
  for(const sequence of inspected.inventory.sequences){
-  const actual=JSON.parse(await sql('SELECT json_build_object(\'lastValue\',last_value::text,\'isCalled\',is_called) FROM '+q(sequence.schema)+'.'+q(sequence.sequence)+';','cloudlib_recovery'));
-  const expected=c.environment==='compose'&&sequence.schema==='public'&&sequence.sequence==='loan_id_seq'?String(BigInt(sequence.lastValue)+1n):sequence.lastValue;
+  const actual=JSON.parse(await sql('SELECT json_build_object(\'lastValue\',last_value::text,\'isCalled\',is_called) FROM '+q(sequence.schema)+'.'+q(sequence.sequence)+';',c.target));
+  const expected=['compose','primary'].includes(c.environment)&&sequence.schema==='public'&&sequence.sequence==='loan_id_seq'?String(BigInt(sequence.lastValue)+1n):sequence.lastValue;
   if(actual.lastValue!==expected||actual.isCalled!==sequence.isCalled)fail('SEQUENCE_CHECKPOINT_MISMATCH');
  }
  const r=b.recovery,env={PGCONNECT_TIMEOUT:'3',PGOPTIONS:'-c default_transaction_read_only=on -c timezone=UTC'};
  if(c.injectorPasswordEnv)env.PGPASSWORD=process.env[c.injectorPasswordEnv];
- const schema=await exec(r.tools?.pg_dump??b.tools.pg_dump,['-h',r.host??'localhost','-p',String(r.port??5432),'-U',c.injectorUser,'-d','cloudlib_recovery','--schema-only','--no-owner','--no-privileges'],undefined,env);
+ const schema=await exec(r.tools?.pg_dump??b.tools.pg_dump,['-h',r.host??'localhost','-p',String(r.port??5432),'-U',c.injectorUser,'-d',c.target,'--schema-only','--no-owner','--no-privileges'],undefined,env);
  const fingerprint=createHash('sha256').update(schema.split(/\r?\n/).filter(line=>!line.startsWith('--')&&!line.startsWith('\\restrict')&&!line.startsWith('\\unrestrict')&&line.trim()).join('\n')).digest('hex');
  if(fingerprint!==inspected.inventory.schemaFingerprint)fail('SCHEMA_CHECKPOINT_MISMATCH');
- if(c.environment==='compose'&&(!Array.isArray(cp.tenantInventory)||cp.tenantInventory.length===0))fail('TENANT_CHECKPOINT_REQUIRED');
+ if(['compose','primary'].includes(c.environment)&&(!Array.isArray(cp.tenantInventory)||cp.tenantInventory.length===0))fail('TENANT_CHECKPOINT_REQUIRED');
  result.checks.snapshotCheckpoint={status:'passed',authenticatedBackupId:inspected.backup.backupId,projectedTables:projected.length};
 }

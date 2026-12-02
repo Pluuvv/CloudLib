@@ -1,29 +1,55 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "backupDir": "",
   "runtimeDir": "",
   "maxAgeHours": 24,
   "logicalSource": "cloudlib-business",
-  "app": { "image": "", "commit": "" },
+  "app": {
+    "image": "",
+    "commit": ""
+  },
   "source": {
-    "host": "capstone-postgres", "port": 5432,
-    "database": "capstone", "user": "capstone",
-    "passwordEnv": "CLOUDLIB_SOURCE_PASSWORD"
+    "host": "capstone-postgres",
+    "port": 5432,
+    "database": "capstone",
+    "user": "capstone",
+    "passwordEnv": "CLOUDLIB_PRIMARY_OWNER_PASSWORD",
+    "systemIdentifier": ""
   },
   "recovery": {
-    "host": "postgres", "port": 5432, "user": "cloudlib_recovery_owner",
-    "passwordEnv": "CLOUDLIB_RECOVERY_OWNER_PASSWORD",
+    "host": "capstone-postgres",
+    "port": 5432,
+    "user": "cloudlib_recovery_worker",
+    "passwordEnv": "CLOUDLIB_PRIMARY_WORKER_PASSWORD",
     "systemIdentifier": "",
-    "allowedDatabases": ["cloudlib_recovery_verify"],
-    "appRole": "cloudlib_recovery_app"
+    "allowedDatabases": [
+      "cloudlib_restore_candidate"
+    ],
+    "appRole": "cloudlib_app"
   },
-  "encryption": { "recipient": "", "identityFile": "" },
+  "encryption": {
+    "recipient": "",
+    "identityFile": ""
+  },
   "tools": {
-    "psql": { "command": "psql" },
-    "pg_dump": { "command": "pg_dump" },
-    "pg_restore": { "command": "pg_restore" },
-    "age": { "command": "age" },
-    "age_keygen": { "command": "age-keygen" },
-    "tar": { "command": "tar" }
-  }
+    "psql": {
+      "command": "psql"
+    },
+    "pg_dump": {
+      "command": "pg_dump"
+    },
+    "pg_restore": {
+      "command": "pg_restore"
+    },
+    "age": {
+      "command": "age"
+    },
+    "age_keygen": {
+      "command": "age-keygen"
+    },
+    "tar": {
+      "command": "tar"
+    }
+  },
+  "mode": "primary"
 }

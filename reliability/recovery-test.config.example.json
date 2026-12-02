@@ -1,15 +1,23 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "method": "database-loss",
-  "environment": "compose",
-  "target": "cloudlib_recovery",
+  "environment": "primary",
+  "target": "capstone",
   "systemIdentifier": "",
-  "injectorUser": "cloudlib_recovery_owner",
-  "injectorPasswordEnv": "CLOUDLIB_RECOVERY_OWNER_PASSWORD",
+  "injectorUser": "capstone",
+  "injectorPasswordEnv": "CLOUDLIB_PRIMARY_OWNER_PASSWORD",
   "backupConfig": "",
   "workerConfig": "",
   "checkpointFile": "",
   "resultFile": "",
-  "appOrigin": "http://localhost:8089",
-  "timeoutSeconds": 3600
+  "appOrigin": "http://cloudlib.localhost:8088",
+  "timeoutSeconds": 3600,
+  "kubernetes": {
+    "context": "k3d-capstone",
+    "namespace": "capstone",
+    "deployment": "cloudlib-app",
+    "namespaceUid": "",
+    "server": "",
+    "expectedImage": ""
+  }
 }

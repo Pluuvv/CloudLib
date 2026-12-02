@@ -1,10 +1,10 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "backupConfig": "/run/cloudlib/backup.json",
   "stateDir": "/var/lib/cloudlib-worker",
-  "target": "cloudlib_recovery",
-  "candidate": "cloudlib_recovery_verify",
-  "intervalMs": 10000,
+  "target": "capstone",
+  "candidate": "cloudlib_restore_candidate",
+  "intervalMs": 1000,
   "maxAttempts": 1,
-  "eventLogDir": "/var/log/cloudlib"
+  "mode": "primary"
 }

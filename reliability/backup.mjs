@@ -1,3 +1,4 @@
+import { validatePrimary, readDrillPin } from './primary-contract.mjs';
 import { spawn } from 'node:child_process';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, mkdtemp, readFile, writeFile, rename, rm, stat, copyFile, readdir, chmod, lstat, realpath, unlink } from 'node:fs/promises';
@@ -155,6 +156,7 @@ async function readBackup(config, id, directory, retained = false, timing) {
 }
 
 async function create(config, directory) {
+  if (config.mode === 'primary' && await sql(config, config.source, 'SELECT system_identifier::text FROM pg_control_system();', 'postgres') !== config.source.systemIdentifier) fail('WRONG_SERVER');
   const recipient = await execute(config.tools.age_keygen, ['-y', config.encryption.identityFile]);
   if (recipient !== config.encryption.recipient) fail('KEY_MISMATCH');
   const startedAt = now();
@@ -249,9 +251,9 @@ async function list(config, directory) {
   return { backups };
 }
 
-// Observer only: authenticate the selected snapshot and compare an existing isolated target.
+// Read-only verification: authenticate the snapshot and compare the configured existing target.
 async function verify(config, id, target, directory) {
-  if (target !== 'cloudlib_recovery') fail('UNSAFE_TARGET');
+  if (target !== (config.mode === 'primary' ? 'capstone' : 'cloudlib_recovery')) fail('UNSAFE_TARGET');
   const identity = await sql(config, config.recovery, "SELECT system_identifier::text || '|' || (current_setting('server_version_num')::int/10000)::text FROM pg_control_system();", 'postgres');
   if (identity !== config.recovery.systemIdentifier + '|17') fail('WRONG_SERVER');
   const { metadata, payload } = await readBackup(config, id, directory);
@@ -329,11 +331,12 @@ async function main() {
   }
   if (!isAbsolute(options['--config'] ?? '') || (['restore', 'verify'].includes(command) ? !backupPattern.test(options['--id'] ?? '') || !options['--target'] : command === 'inspect' ? !backupPattern.test(options['--id'] ?? '') || options['--target'] : options['--id'] || options['--target'])) fail('USAGE');
   const config = JSON.parse(await readFile(options['--config'], 'utf8'));
-  if (config.formatVersion !== 1 || !isAbsolute(config.runtimeDir ?? '') || !config.logicalSource || !config.app?.image || !config.app?.commit ||
+  const primary = validatePrimary(config);
+  if ((!primary && config.formatVersion !== 1) || !isAbsolute(config.runtimeDir ?? '') || !config.logicalSource || !config.app?.image || !config.app?.commit ||
       !isAbsolute(config.backupDir ?? '') || !config.encryption?.recipient || !isAbsolute(config.encryption?.identityFile ?? '') ||
       !identifier.test(config.source?.database ?? '') || !identifier.test(config.source?.user ?? '') || !identifier.test(config.recovery?.appRole ?? '') ||
       !/^\d+$/.test(config.recovery?.systemIdentifier ?? '') || !identifier.test(config.recovery?.user ?? '') || !Array.isArray(config.recovery?.allowedDatabases) ||
-      !config.recovery.allowedDatabases.every((name) => /^cloudlib_recovery_(?:verify|candidate(?:_[a-z0-9_]+)?)$/.test(name)) ||
+      (!primary && !config.recovery.allowedDatabases.every((name) => /^cloudlib_recovery_(?:verify|candidate(?:_[a-z0-9_]+)?)$/.test(name))) ||
       !['psql', 'pg_dump', 'pg_restore', 'age', 'tar'].every((tool) => config.tools?.[tool]?.command)) fail('INVALID_CONFIG');
   config.maxAgeHours ??= 24;
   config.tools.age_keygen ??= { command: 'age-keygen' };
@@ -353,6 +356,10 @@ async function main() {
   try {
     // shortcut: abrupt shutdown retains the lock; inspect owner/process before operator removal.
     if (exclusive) await writeFile(join(lock, 'owner.json'), JSON.stringify({ pid: process.pid, startedAt: now(), command }), { mode: 0o600, flag: 'wx' });
+    if (exclusive && primary) {
+      const pin=await readDrillPin(config.backupDir);
+      if(pin && (!process.env.CLOUDLIB_DRILL_TOKEN||pin.token!==process.env.CLOUDLIB_DRILL_TOKEN)) fail('DRILL_BUSY');
+    }
     directory = await mkdtemp(join(config.runtimeDir, 'transient-'));
     const result = command === 'inspect' ? await inspect(config, options['--id'], directory) : command === 'verify' ? await verify(config, options['--id'], options['--target'], directory) : command === 'health' ? await health(config, directory) : command === 'daily' ? await daily(config, directory) : command === 'create' ? await create(config, directory) : command === 'restore' ? await restore(config, options['--id'], options['--target'], directory) : await list(config, directory);
     return { formatVersion: 1, status: 'ok', command, ...result };

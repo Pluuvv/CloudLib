@@ -1,3 +1,7 @@
+# Recovery database utama
+
+Alur aktif menggunakan aplikasi utama dan database `capstone`. Baca [panduan recovery utama](PRIMARY-RECOVERY.md). Bagian isolated/observer di bawah disimpan sebagai dokumentasi historis dan tidak lagi menjadi prasyarat demo utama.
+
 # CloudLib recovery baseline
 
 For the verified local demo commands, measured QS05/QS06 results and monitoring, use [the M7 demo runbook](../docs/evidence/M7/M7-Evidence-Reliability-Recovery.md).
