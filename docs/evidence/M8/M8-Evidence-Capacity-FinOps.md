@@ -1,4 +1,4 @@
-# Milestone 9 Evidence Report — Capacity & FinOps
+# Milestone 8 Evidence Report — Capacity & FinOps
 
 - **Proyek**: CloudLib (Campus Library Information System)
 - **Track**: Campus Services · **Kelompok**: 6 (Kelas B, UPN Veteran Jakarta)
@@ -33,11 +33,12 @@ Pengujian kapasitas dan pemodelan FinOps dilakukan untuk mengevaluasi performa s
 
 | Evidence ID | Scope | Owner | Sumber / Versi | Timestamp | Metode | Observasi | Interpretasi | Limitasi | Keputusan yang Didukung |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **EVD-M9-01** | Uji Beban Kapasitas (*Load & Capacity Benchmark*) | Orang 3 (Capacity & FinOps) | `scripts/capacity-test.mjs`, Node.js v22.15.1, Quarkus 3.40.1.2, PostgreSQL 16, Keycloak 26. | 2026-11-24T14:21:55+07:00 | Eksekusi benchmark beban 25 VUs selama 30 detik pada 5 skenario berbobot riil CloudLib dengan otorisasi JWT bearer Keycloak. | 22.921 transaksi sukses diproses. RPS: 761.94. Error rate: 0.00%. Latensi p95: 53.58 ms. HTTP 200: 80.0%, HTTP 201: 20.0%. | CloudLib mampu melayani beban transaksi perpustakaan multi-tenant dengan margin performa sangat tinggi di atas kebutuhan normal kampus. | Uji dijalankan pada container runtime lokal. Efek latensi jaringan WAN antar-kampus diestimasi terpisah (+10-25 ms). | Arsitektur backend dan konfigurasi pool koneksi Quarkus siap untuk fase produksi. |
-| **EVD-M9-02** | Pengukuran Saturasi & Kapasitas Tersisa (*Headroom*) | Orang 3 (Capacity & FinOps) | `k8s/04-cloudlib-deployment.yaml`, `k8s/autoscaling/base/hpa.yaml`, metrics JSON. | 2026-11-24T14:21:55+07:00 | Analisis ambang batas resource requests (100m CPU, 256Mi RAM) vs limits (500m CPU, 512Mi RAM) dan throughput puncak. | Throughput puncak 761.94 RPS tidak menyebabkan *connection pool starvation* atau *OOM kill*. Rata-rata waktu eksekusi DB query < 15 ms. | Pod tunggal memiliki headroom kapasitas >15x lipat dari rata-rata beban riil kampus (30–50 RPS jam sibuk). | Pengujian dilakukan dengan 1 tenant (`upnvj`). Pengujian beban ratusan tenant bersamaan perlu diuji saat scaling regional. | Konfigurasi HPA dengan ambang CPU 70% dan rentang 1–5 replika memadai untuk menjamin zero-downtime. |
-| **EVD-M9-03** | Model Estimasi Biaya Cloud FinOps | Orang 3 (Capacity & FinOps) | Google Cloud Pricing Calculator (`asia-southeast2` Jakarta) & AWS Calculator (`ap-southeast-3`). | 2026-11-24T14:21:55+07:00 | Perhitungan biaya 7 komponen infrastruktur utama (Compute, DB HA, SSD Disk, Load Balancer, Egress, Backup, IAM). | Biaya on-demand bulanan: \$407.58. Penggunaan 1-yr CUD menurunkan biaya ke \$305.76/bulan. | Komponen biaya terbesar berada pada Managed Database HA (31.5%) dan Compute Worker Nodes (36.0%). | Harga belum termasuk diskon khusus sektor pendidikan tinggi (Google for Education / AWS EdStart). | Mengadopsi komitmen 1 tahun pada compute & database setelah 3 bulan observasi baseline stabil. |
-| **EVD-M9-04** | Analisis Biaya per Unit (*Unit Economics*) | Orang 3 (Capacity & FinOps) | Data metrik CloudLib & data populasi kampus UPNVJ (5.000 active students, 200.000 tx/bulan). | 2026-11-24T14:21:55+07:00 | Formulasi biaya per mahasiswa aktif bulanan dan biaya per transaksi perpustakaan. | Biaya per mahasiswa: \$0.0815/bln (~Rp 1.304). Biaya per transaksi: \$0.002038 (~Rp 32,60). | Pengeluaran cloud per unit sangat terjangkau dan dapat dialokasikan langsung ke anggaran operasional perpustakaan kampus. | Asumsi rasio pengguna aktif 20% dari total mahasiswa terdaftar. | Skema unit cost valid untuk justifikasi pengajuan anggaran TI universitas. |
-| **EVD-M9-05** | Rekomendasi Kapasitas & Optimasi Biaya | Orang 3 (Capacity & FinOps) | Dokumen arsitektur CloudLib, profil beban, dan best practices FinOps Foundation. | 2026-11-24T14:21:55+07:00 | Perumusan strategi *rightsizing*, autoscaling adaptif, *caching tier*, dan pemadaman dev environment. | Penghematan hingga \$101.82/bulan (~25%) tanpa mereduksi SLO latensi maupun keamanan enkripsi/IAM. | Optimasi berfokus pada efisiensi jam non-aktif dan diskon komitmen jangka panjang. | Diperlukan otomasi pipeline CI/CD untuk jadwal *stop/start* environment non-prod. | Terapkan HPA adaptif dan jadwal shutdown dev cluster untuk efisiensi instan. |
+| **EVD-M8-01** | Uji Beban Kapasitas (*Load & Capacity Benchmark*) | Orang 3 (Capacity & FinOps) | `scripts/capacity-test.mjs`, Node.js v22.15.1, Quarkus 3.40.1.2, PostgreSQL 16, Keycloak 26. | 2026-11-24T14:21:55+07:00 | Eksekusi benchmark beban 25 VUs selama 30 detik pada 5 skenario berbobot riil CloudLib dengan otorisasi JWT bearer Keycloak. | 22.921 transaksi sukses diproses. RPS: 761.94. Error rate: 0.00%. Latensi p95: 53.58 ms. HTTP 200: 80.0%, HTTP 201: 20.0%. | CloudLib mampu melayani beban transaksi perpustakaan multi-tenant dengan margin performa sangat tinggi di atas kebutuhan normal kampus. | Uji dijalankan pada container runtime lokal. Efek latensi jaringan WAN antar-kampus diestimasi terpisah (+10-25 ms). | Arsitektur backend dan konfigurasi pool koneksi Quarkus siap untuk fase produksi. |
+| **EVD-M8-02** | Pengukuran Saturasi & Kapasitas Tersisa (*Headroom*) | Orang 3 (Capacity & FinOps) | `k8s/04-cloudlib-deployment.yaml`, `k8s/autoscaling/base/hpa.yaml`, metrics JSON. | 2026-11-24T14:21:55+07:00 | Analisis ambang batas resource requests (100m CPU, 256Mi RAM) vs limits (500m CPU, 512Mi RAM) dan throughput puncak. | Throughput puncak 761.94 RPS tidak menyebabkan *connection pool starvation* atau *OOM kill*. Rata-rata waktu eksekusi DB query < 15 ms. | Pod tunggal memiliki headroom kapasitas >15x lipat dari rata-rata beban riil kampus (30–50 RPS jam sibuk). | Pengujian dilakukan dengan 1 tenant (`upnvj`). Pengujian beban ratusan tenant bersamaan perlu diuji saat scaling regional. | Konfigurasi HPA dengan ambang CPU 70% dan rentang 1–5 replika memadai untuk menjamin zero-downtime. |
+| **EVD-M8-03** | Model Estimasi Biaya Cloud FinOps | Orang 3 (Capacity & FinOps) | Google Cloud Pricing Calculator (`asia-southeast2` Jakarta) & AWS Calculator (`ap-southeast-3`). | 2026-11-24T14:21:55+07:00 | Perhitungan biaya 7 komponen infrastruktur utama (Compute, DB HA, SSD Disk, Load Balancer, Egress, Backup, IAM). | Biaya on-demand bulanan: \$407.58. Penggunaan 1-yr CUD menurunkan biaya ke \$305.76/bulan. | Komponen biaya terbesar berada pada Managed Database HA (31.5%) dan Compute Worker Nodes (36.0%). | Harga belum termasuk diskon khusus sektor pendidikan tinggi (Google for Education / AWS EdStart). | Mengadopsi komitmen 1 tahun pada compute & database setelah 3 bulan observasi baseline stabil. |
+| **EVD-M8-04** | Analisis Biaya per Unit (*Unit Economics*) | Orang 3 (Capacity & FinOps) | Data metrik CloudLib & data populasi kampus UPNVJ (5.000 active students, 200.000 tx/bulan). | 2026-11-24T14:21:55+07:00 | Formulasi biaya per mahasiswa aktif bulanan dan biaya per transaksi perpustakaan. | Biaya per mahasiswa: \$0.0815/bln (~Rp 1.304). Biaya per transaksi: \$0.002038 (~Rp 32,60). | Pengeluaran cloud per unit sangat terjangkau dan dapat dialokasikan langsung ke anggaran operasional perpustakaan kampus. | Asumsi rasio pengguna aktif 20% dari total mahasiswa terdaftar. | Skema unit cost valid untuk justifikasi pengajuan anggaran TI universitas. |
+| **EVD-M8-05** | Rekomendasi Kapasitas & Optimasi Biaya | Orang 3 (Capacity & FinOps) | Dokumen arsitektur CloudLib, profil beban, dan best practices FinOps Foundation. | 2026-11-24T14:21:55+07:00 | Perumusan strategi *rightsizing*, autoscaling adaptif, *caching tier*, dan pemadaman dev environment. | Penghematan hingga \$101.82/bulan (~25%) tanpa mereduksi SLO latensi maupun keamanan enkripsi/IAM. | Optimasi berfokus pada efisiensi jam non-aktif dan diskon komitmen jangka panjang. | Diperlukan otomasi pipeline CI/CD untuk jadwal *stop/start* environment non-prod. | Terapkan HPA adaptif dan jadwal shutdown dev cluster untuk efisiensi instan. |
+| **EVD-M8-06** | Uji Elastisitas HPA Autoscaling (Scale-Up & Scale-Down) | Orang 3 (Capacity & FinOps) | `scripts/test-autoscaling.py`, `k8s/autoscaling/base/hpa.yaml`, cluster `k3d-campus-cloud` (`namespace: cloudlib`). | 2026-12-04T13:29:40+07:00 | Eksekusi 32 worker paralel selama 300 detik ke Ingress `http://127.0.0.1:8088/hello` (`Host: cloudlib.local`), diikuti pemantauan cooldown 420 detik. | 960.943 requests sukses (100% HTTP 200, 0 gagal). Throughput: 3.200,13 RPS. HPA otomatis scale-up 1 → 5 pod saat CPU >70% dan scale-down 5 → 1 pod setelah beban berhenti. | Membuktikan elastisitas horizontal pod berjalan otomatis saat lonjakan beban dan pulih kembali ke baseline 1 replika saat trafik turun. | Menggunakan endpoint publik `/hello` untuk memicu CPU scaling di cluster lokal k3d. | Konfigurasi HPA (`min: 1`, `max: 5`, target CPU `70%`) tervalidasi siap menopang lonjakan trafik dan efisiensi biaya FinOps. |
 
 ---
 
@@ -86,7 +87,7 @@ Pengujian dieksekusi secara otomatis menggunakan suite runner `scripts/capacity-
 
 ```text
 ======================================================================
- CLOUDLIB MILESTONE 9: CAPACITY & LOAD TEST BENCHMARK
+ CLOUDLIB MILESTONE 8: CAPACITY & LOAD TEST BENCHMARK
 ======================================================================
  Target URL     : http://localhost:8080
  Tenant         : upnvj
@@ -146,6 +147,23 @@ Berdasarkan spesifikasi alokasi kontainer pada manifest Kubernetes CloudLib (`k8
      $$\text{Headroom Latensi} = \frac{200\text{ ms} - 53.58\text{ ms}}{200\text{ ms}} \times 100\% = \mathbf{73.21\%}$$
    - Sistem memiliki bantalan waktu respons sebesar 146.42 ms sebelum mendekati batas pelanggaran SLA.
 
+### 4.4. Validasi Elastisitas & Pemulihan Horizontal Pod Autoscaler (HPA)
+
+Selain benchmark transaksi pada pod tunggal, dilakukan pengujian autoscaling langsung (*live load test*) di cluster Kubernetes lokal (`k3d-campus-cloud`, namespace `cloudlib`) untuk memvalidasi kemampuan sistem melakukan **scale-out** saat beban melonjak dan **recovery (scale-down)** saat beban kembali normal:
+
+- **Konfigurasi HPA (`k8s/autoscaling/base/hpa.yaml`)**: `minReplicas: 1`, `maxReplicas: 5`, target rata-rata CPU `70%` dari request `100m` (~`70m` per pod), stabilisasi scale-down `300 detik`.
+- **Metode Uji**: Menjalankan `py -B scripts/test-autoscaling.py --context k3d-campus-cloud --namespace cloudlib --url http://127.0.0.1:8088/hello --host-header cloudlib.local --duration 300 --concurrency 32 --cooldown 420`.
+
+| Parameter Pengujian | Hasil Terukur (`20261204T061732362930Z`) | Keterangan |
+| :--- | :--- | :--- |
+| **Total Request & Status HTTP** | **960.943 requests** (`100%` HTTP 200) | **0 gagal (`failed: 0`)**, 0 connection errors |
+| **Throughput Rata-rata** | **3.200,13 RPS** | Beban selama `300.28 detik` (32 worker paralel) |
+| **Scale-Up (Elastisitas)** | **1 pod → 5 pod** (`scale_up_observed: true`) | Terpicu otomatis saat CPU melampaui ambang `70%` |
+| **Scale-Down (Recovery)** | **5 pod → 1 pod** (`scale_down_observed: true`) | Pulih otomatis ke baseline 1 pod dalam fase cooldown `420 detik` |
+| **Status Akhir Pengujian** | **LULUS (`passed: true`)** | Exit code `0` |
+
+Hasil ini membuktikan bahwa arsitektur Kubernetes CloudLib mampu menyerap lonjakan ribuan RPS tanpa error melalui penambahan pod otomatis, lalu melepaskan kembali resource ke baseline minimal ketika trafik mereda sesuai prinsip FinOps.
+
 ---
 
 ## 5. Model Estimasi Biaya Cloud (FinOps Cost Model)
@@ -165,7 +183,7 @@ Pemodelan biaya disusun mengacu pada tarif resmi publik **Google Cloud Platform 
 4. **Jaringan & Load Balancing**:
    - 1 External HTTP(S) Application Load Balancer dengan sertifikat SSL/TLS terkelola gratis.
    - Volume Egress internet bulanan: 150 GB/bulan (respons JSON data katalog dan aset statis frontend SPA).
-5. **Cadangan & Backup (Reliability M8 Integration)**:
+5. **Cadangan & Backup (Reliability M7 Integration)**:
    - Cloud Storage Standard Bucket: 50 GB untuk retensi cadangan database terenkripsi berkala (daily & weekly snapshot).
 
 ### 5.2. Tabel Rincian Biaya Infrastruktur Cloud (Region Jakarta)
@@ -219,7 +237,7 @@ $$\text{Unit Cost per Transaction} = \frac{\text{Total Biaya Operasional Cloud B
 
 ## 7. Rekomendasi Kapasitas & Optimasi FinOps
 
-Agar efisiensi biaya tercapai tanpa mengorbankan **keandalan (Reliability - M8)**, **ketersediaan tinggi**, maupun **keamanan multi-tenant (Security & IAM - M6)**, disarankan langkah-langkah optimasi berikut:
+Agar efisiensi biaya tercapai tanpa mengorbankan **keandalan (Reliability - M7)**, **ketersediaan tinggi**, maupun **keamanan multi-tenant (Security & IAM - M6)**, disarankan langkah-langkah optimasi berikut:
 
 ### 1. Penerapan Horizontal Pod Autoscaler (HPA) Berbasis Metrik
 - Konfigurasikan HPA untuk deployment `cloudlib-app`:
@@ -261,7 +279,7 @@ Agar efisiensi biaya tercapai tanpa mengorbankan **keandalan (Reliability - M8)*
 PS C:\CloudLib> node scripts/capacity-test.mjs --target http://localhost:8080 --vus 25 --duration 30
  [IAM/OIDC] Berhasil mengautentikasi ke Keycloak sebagai: mhs_upn
 ======================================================================
- CLOUDLIB MILESTONE 9: CAPACITY & LOAD TEST BENCHMARK
+ CLOUDLIB MILESTONE 8: CAPACITY & LOAD TEST BENCHMARK
 ======================================================================
  Target URL     : http://localhost:8080
  Tenant         : upnvj
@@ -272,7 +290,7 @@ PS C:\CloudLib> node scripts/capacity-test.mjs --target http://localhost:8080 --
  Menjalankan uji beban, mohon tunggu...
 
 ======================================================================
- RINGKASAN HASIL PENGUKURAN METRIK KAPASITAS (M9)
+ RINGKASAN HASIL PENGUKURAN METRIK KAPASITAS (M8)
 ======================================================================
  Total Permintaan (Requests) : 22.921 req
  Total Waktu Eksekusi        : 30.08 s
@@ -305,13 +323,29 @@ Pinjaman Aktif               1156      38.4      37.2      54.0    0.0%
  - Status SLO Latensi        : MEMENUHI SLO (PASS)
  - Status Error Rate         : MEMENUHI SLO (PASS < 1%)
 ======================================================================
- Laporan metrik berhasil disimpan ke: docs/evidence/M9/capacity-metrics.json
+ Laporan metrik berhasil disimpan ke: docs/evidence/M8/capacity-metrics.json
 ```
 
-### 8.2. Daftar Artefak yang Dihasilkan
-- **Dokumen Laporan Bukti M9**: [`M9-Evidence-Capacity-FinOps.md`](file:///C:/CloudLib/docs/evidence/M9/M9-Evidence-Capacity-FinOps.md)
-- **Data Metrik Mentah JSON**: [`capacity-metrics.json`](file:///C:/CloudLib/docs/evidence/M9/capacity-metrics.json) (22.921 sampel transaksi, timestamp ISO, breakdown per endpoint).
+### 8.2. Bukti Visual Autoscaling & Monitoring Grafana
+
+**Gambar 1. Status HPA saat beban tinggi (`cloudlib-app`)** menunjukkan lonjakan utilisasi CPU yang memicu scale-out otomatis hingga 5 replika.
+
+![Status HPA CloudLib saat scale-out](./M8-HPA-Scaling.png)
+
+**Gambar 2. Pertumbuhan Pod Kubernetes (`kubectl get pods --watch`)** menunjukkan 5 pod `cloudlib-app` berhasil terbentuk dan berstatus `Running (1/1 Ready)`.
+
+![Daftar Pod CloudLib saat autoscaling](./M8-Pods-Scaling.png)
+
+**Gambar 3. Dashboard Grafana CloudLib** menampilkan metrik RPS, latensi, error rate 5xx `0`, serta panel **Backend Uptime** dan **Backend Uptime %** selama pengujian.
+
+![Dashboard Grafana CloudLib](./M8-Grafana-Dashboard.png)
+
+### 8.3. Daftar Artefak yang Dihasilkan
+- **Dokumen Laporan Bukti M8**: [`M8-Evidence-Capacity-FinOps.md`](file:///C:/CloudLib/docs/evidence/M8/M8-Evidence-Capacity-FinOps.md)
+- **Data Metrik Mentah JSON**: [`capacity-metrics.json`](file:///C:/CloudLib/docs/evidence/M8/capacity-metrics.json) (sampel transaksi, timestamp ISO, breakdown per endpoint).
 - **Automated Benchmark Runner**: [`capacity-test.mjs`](file:///C:/CloudLib/scripts/capacity-test.mjs) (Node.js engine dengan support Keycloak OIDC direct grant authentication).
+- **Kubernetes HPA Autoscaling Test**: [`test-autoscaling.py`](file:///C:/CloudLib/scripts/test-autoscaling.py) & [`hpa.yaml`](file:///C:/CloudLib/k8s/autoscaling/base/hpa.yaml).
+- **Grafana Dashboard Configuration**: [`dashboard.json`](file:///C:/CloudLib/monitoring/dashboard.json).
 - **PowerShell Wrapper Tool**: [`Invoke-CapacityTest.ps1`](file:///C:/CloudLib/scripts/Invoke-CapacityTest.ps1).
 - **k6 Load Script**: [`capacity-k6.js`](file:///C:/CloudLib/scripts/capacity-k6.js).
 - **Keycloak IAM Automation Provisioner**: [`setup-keycloak-users.mjs`](file:///C:/CloudLib/scripts/setup-keycloak-users.mjs).
