@@ -148,10 +148,13 @@ def main():
     parser.add_argument("--context", default="k3d-capstone")
     parser.add_argument("--namespace", default="capstone")
     parser.add_argument("--deployment", default="cloudlib-app", help="Deployment and HPA name")
+    parser.add_argument("--max-pods", type=int, default=3, help="maximum allowed ready pods (default: 3)")
     parser.add_argument("--output-dir", type=Path)
     args = parser.parse_args()
     if args.cooldown < 0:
         parser.error("--cooldown must be zero or greater")
+    if args.max_pods < 1:
+        parser.error("--max-pods must be 1 or greater")
 
     load = LoadGenerator(args.url, args.concurrency, args.timeout, args.host_header)
     initial = cluster_sample(args.context, args.namespace, args.deployment)
@@ -221,15 +224,20 @@ def main():
                "load_seconds": round(load_seconds, 2), "cooldown_seconds": args.cooldown,
                "baseline_ready": initial["ready"], "max_ready": max(sample["ready"] for sample in samples),
                "max_desired": max(sample["desired"] for sample in samples),
+               "max_pods_limit": args.max_pods,
+               "within_max_pods": max(sample["ready"] for sample in samples) <= args.max_pods,
                "interrupted": interrupted, "observation_error": observation_error}
     summary["requests_per_second"] = round(summary["requests"] / max(load_seconds, 0.001), 2)
     summary["passed"] = (not interrupted and observation_error is None and summary["requests"] > 0
                          and summary["failed"] == 0 and summary["scale_up_observed"]
+                         and summary["within_max_pods"]
                          and (args.cooldown == 0 or summary["scale_down_observed"]))
     (output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary, indent=2), flush=True)
     if not summary["scale_up_observed"]:
         print("No ready-pod scale-up observed. Check CPU samples, HPA events, pending pods; try more concurrency or duration.")
+    if not summary["within_max_pods"]:
+        print(f"Ready pods ({summary['max_ready']}) exceeded --max-pods limit ({args.max_pods}).")
     if args.cooldown and not summary["scale_down_observed"]:
         print("No return to minReplicas observed. Check idle CPU and allow more cooldown time.")
     return 0 if summary["passed"] else 1

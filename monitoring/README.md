@@ -1,9 +1,10 @@
 # Local monitoring
 
 The Compose stack runs Prometheus on `127.0.0.1:9090` and Grafana on
-`127.0.0.1:3000`. Prometheus scrapes `http://host.docker.internal:8080/q/metrics`,
-so the local CloudLib app must be reachable on port 8080 for this target to be
-healthy.
+`127.0.0.1:3000`. Prometheus scrapes
+`http://cloudlib.local:8088/q/metrics` through the host gateway. The
+`Prometheus` datasource is provisioned automatically with the UID used by
+`dashboard.json`, so the dashboard works without manual datasource setup.
 
 Set a private Grafana admin password before starting the stack (PowerShell):
 

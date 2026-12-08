@@ -14,6 +14,7 @@ param(
     [int]$Duration = 30,
     [string]$Tenant = "upnvj",
     [string]$Token = "",
+    [int]$MaxPods = 3,
     [string]$OutFile = "docs/evidence/M9/capacity-metrics.json"
 )
 
@@ -24,6 +25,7 @@ Write-Host " Target URL    : $TargetUrl"
 Write-Host " Virtual Users : $VUs"
 Write-Host " Duration      : $Duration detik"
 Write-Host " Tenant        : $Tenant"
+Write-Host " Max Pods      : $MaxPods"
 Write-Host " Output File   : $OutFile"
 Write-Host "-----------------------------------------------------------------"
 
@@ -33,6 +35,7 @@ $nodeArgs = @(
     "--vus", $VUs,
     "--duration", $Duration,
     "--tenant", $Tenant,
+    "--max-pods", $MaxPods,
     "--out", $OutFile
 )
 
